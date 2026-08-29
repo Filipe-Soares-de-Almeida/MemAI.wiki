@@ -212,6 +212,13 @@ launch error. `SessionStart` records when the session began and the `Stop` hook
 compares the two, which is why installing the warden takes effect in the next
 session rather than the one that installed it.
 
+Its `tools:` list carries the store's four read tools under `mcp__memai__`
+and again under `mcp__MemAI__`, because a host builds a tool's name out of the
+name the server is registered with and matches an allowlist literally. A
+server registered under some other name leaves the warden launchable and
+storeless, and its silence then means it had nothing to search rather than
+nothing to say.
+
 ```
 memai-hook install --agents           # ~/.claude/agents/memai-warden.md
 memai-hook install --check --agents   # exit 1 until it is installed

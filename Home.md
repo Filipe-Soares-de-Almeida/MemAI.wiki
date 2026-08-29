@@ -1,7 +1,7 @@
 # MemAI
 
-A long-term memory MCP server for AI agents. This wiki covers how the parts
-work; the [README](https://github.com/Filipe-Soares-de-Almeida/MemAI#readme)
+Long-term memory for agentic coding, built for Claude Code. This wiki covers how
+the parts work; the [README](https://github.com/Filipe-Soares-de-Almeida/MemAI#readme)
 covers what it is, how to install it and how to run the dashboard.
 
 ## Pages

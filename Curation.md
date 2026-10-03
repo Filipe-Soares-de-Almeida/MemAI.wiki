@@ -1,43 +1,103 @@
 # Curation
 
 A memory about code is true until the code changes, and nothing in a store
-notices that. The durable writers (`note`, `anti_pattern`, `reasoning`,
-`diagram`) take `review_after` — a date, or a span from today like `90d` — which
-is the writer's own estimate of when its claim stops being safe to trust
-unchecked, and `source_ref`, which says what to check it against. Both are
-optional and most memories should leave them empty; a date nobody meant is
-worse than none.
+notices that by itself. Curation is how the store stays worth reading:
+**an agent proposes, a person decides.**
 
-What they buy is that the store can flag its own decay: `pulse` reports
-`scope.stale` when a scope holds memories whose date has passed, `optimize_scan`
-marks each one `due` and lists its `source_ref`, and a curation pass pushes a
-date out with a `review` suggestion after actually rechecking. Verifying a
-`source_ref` against a live tree is not something the store does — it has no way
-to know where that tree is.
+```mermaid
+flowchart LR
+    scan["optimize_scan<br/>agent reads the corpus"] --> check["checks claims<br/>against live facts"]
+    check --> stage["optimize_stage<br/>suggestions staged"]
+    stage --> review{"you, in the dashboard<br/>Optimization view"}
+    review -- apply --> store[(store)]
+    review -- reject --> drop([discarded])
+    store -. undo .-> review
+```
 
-Curation starts at the write. A writer probes the store for what it just wrote
-and returns `similar` when something crosses the threshold, plus one line on
-what to do about it, while the agent still has the context that produced the
-text. It never blocks the write. Diagrams are out on both sides, archived rows
-are out, and consecutive checkpoints of one effort are out — they share a
-skeleton by design.
+## Confidence
 
-`dedup_scan` surfaces likely-duplicate pairs by lexical overlap. The full pass
-is two tools: `optimize_scan` dumps the corpus compactly — each memory's
-curation fields, the relation edges, dedup hints, domain-variant clusters, flat
-domains that already spell a hierarchy, and per-memory `anchors` (URLs, paths,
-identifiers) to check against live facts — with paging and `since` for
-incremental passes. It also carries `recalls`/`last_recall` per memory and
-`never_recalled` over the whole corpus: without those a pass judges text, and
-cannot tell the note answered three times a week from the one nobody has needed
-since it was written. `optimize_stage` writes a batch of suggestions to a run:
-`compact`, `reword`, `retag`, `redomain`, `crosslist`, `set_confidence`,
-`review`, `archive`, `link`, `merge`, `distill`.
+Every memory has a `confidence`, separate from whether it is active:
 
-Nothing is applied there: the human reviews each one in the dashboard, which
-backs up before the first apply and can undo any of them. Destructive kinds
-require a non-empty `verified` describing the live-facts check behind them.
+| value | means | effect |
+|---|---|---|
+| `unverified` | nobody has checked it yet (default) | none |
+| `confirmed` | the evidence turned up and it holds | counts toward the health index |
+| `contradicted` | it was checked and does not hold | sorts behind everything that still holds, but stays findable so it is not written again |
 
-`forget` is a soft delete — content kept, row out of default search/list output
-(`status: archived`). `purge_memory` permanently deletes the row plus its edit
-history and relations, gated on a `confirm_phrase` equal to `"DELETE <uid>"`.
+Set it with `set_confidence(uid, …)`, or triage it in the dashboard record.
+
+## Review dates
+
+`note`, `anti_pattern`, `reasoning` and `diagram` take two optional fields:
+
+- **`review_after`** — a date, or a span like `90d`: the writer's estimate of
+  when the claim stops being safe to trust unchecked.
+- **`source_ref`** — what to check it against: a file, a table, a URL.
+
+Leave both empty unless you mean them. Once a date passes, `pulse()` reports it
+in `scope.stale`, the health view lists it under *Past their own review date*,
+and a curation pass rechecks it and pushes the date out.
+
+## Pins
+
+A person can **pin** a memory as mandatory reading, from its record in the
+dashboard:
+
+| pin | read by |
+|---|---|
+| every domain | every session in the project |
+| this domain | sessions working in its domain, its subdomains, or a path it is cross-listed in |
+
+`pulse()` and `pending()` count pins in scope, the session brief counts the
+global ones, and an agent lists them with `pending(type=…, pinned=True)` and
+opens every one before acting.
+
+## Duplicates
+
+- **At write time** — a writer returns `similar` when the store already holds
+  something close, while the agent still has the context to act on it.
+- **On demand** — `dedup_scan()` lists likely-duplicate pairs by text overlap.
+  It finds near-identical text, not paraphrases.
+- **In the dashboard** — **Maintenance → Duplicates** is a review queue.
+
+## A curation pass
+
+1. **`optimize_scan`** dumps the corpus compactly: curation fields, relations,
+   duplicate hints, domain spelling clusters, flat domains that could become a
+   tree, verifiable `anchors` (paths, URLs, identifiers) and how often each
+   memory was read back. `since` limits it to what changed since the last pass.
+2. The agent **checks claims against live facts** — the code, newer memories,
+   the web.
+3. **`optimize_stage`** writes the suggestions to a run. Nothing is applied yet.
+4. **You review them** in the dashboard's **Optimization** view: apply or reject
+   one at a time or in groups. A backup is taken before the first apply, and
+   every applied change can be undone.
+
+| suggestion kind | does |
+|---|---|
+| `compact`, `reword` | rewrite the body |
+| `retitle`, `retag` | rename, retag |
+| `redomain`, `crosslist` | refile, or set the `also` paths |
+| `set_confidence`, `review` | change confidence, move the review date |
+| `link`, `merge` | connect two memories, or fold one into the other |
+| `distill` | write one new memory out of several and archive the sources |
+| `archive` | retire a memory (reversible) |
+| `unleak` | strip a broken tool call's markup out of a field |
+
+Destructive kinds (`archive`, `merge`, `distill`, `set_confidence=contradicted`)
+are refused unless the suggestion says what was verified.
+
+> [!TIP]
+> The bundled **`memai-maintenance`** skill runs the whole pass, with one skill
+> per decision: `memai-checkpoints`, `memai-distill`, `memai-confidence`,
+> `memai-link`. Ask the agent to "run the memory maintenance pass".
+
+## Deleting
+
+| call | effect |
+|---|---|
+| `forget(uid, reason, superseded_by)` | archive: out of default reads, content kept, reversible |
+| `purge_memory(uid, confirm_phrase="DELETE <uid>")` | permanent: the row, its history and its relations |
+
+The dashboard follows the same rule: archiving is the default, and a permanent
+delete asks you to type the confirmation.

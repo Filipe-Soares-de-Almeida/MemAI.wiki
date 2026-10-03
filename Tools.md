@@ -1,79 +1,107 @@
 # Tools
 
-`help()` returns every tool with a one-line summary; `help(command='<name>')`
-returns that tool's signature and its full documentation, read live from the
-code. "Full" is the operative word: a tool's description is sent with every
-request for the whole session, so the reasoning and worked detail live behind
-`help()` and only what a caller needs in order to choose correctly stays in the
-schema.
+Every MCP tool the server offers — 42 in all, in three groups. `help()` lists
+them with a one-line summary, and `help(command="<name>")` returns a tool's
+signature and full documentation, read live from the code.
 
-The same arithmetic applies to the tool list itself. All 36 schemas cost about
-9.5k tokens of every request whether or not the session ever documents a flow
-or runs a curation pass, so `MEMAI_TOOLS` names the groups to publish:
+## Tool groups
 
-| `MEMAI_TOOLS` | tools | ~tokens/request |
+Every tool's schema is sent with every request, whether the session uses it or
+not. `MEMAI_TOOLS` picks the groups to publish; `core` is always on.
+
+| `MEMAI_TOOLS` | tools | schema cost per request (approx.) |
 |---|---|---|
-| `full` (default) | 36 | 9.5k |
-| `core,curation` | 30 | 7.7k |
-| `core,diagrams` | 28 | 7.7k |
-| `core` | 22 | 5.9k |
+| `full` *(default)* | 42 | ~14k tokens |
+| `core,curation` | 36 | ~12k tokens |
+| `core,diagrams` | 33 | ~11k tokens |
+| `core` | 27 | ~9k tokens |
 
-`core` is the reading, writing, editing and linking surface; `diagrams` is
-authoring one (`get_diagram` stays in core — reading a flow is a read);
-`curation` is the optimize/dedup pass plus the store-wide settings and
-`purge_memory`. Any group implies `core`. The default publishes everything, and
-`help()` documents every tool, naming the ones this process did not load and the
-group that turns them on.
+`help()` still documents a tool this process did not load, and names the group
+that turns it on.
 
-| Writing | |
+---
+
+## Write
+
+| tool | |
 |---|---|
-| `note(content, domain, also, tags, session, review_after, source_ref)` | Save a fact/decision/finding (`type='note'`) |
-| `checkpoint(intent, established, pursuing, open_questions, session, domain, also)` | Save work state; fields are free-length |
-| `anti_pattern(pattern, why_wrong, instead, domain, also, session)` | Save a pitfall to avoid repeating |
-| `reasoning(content, domain, also, session)` | Save a reasoning trace |
-| `handoff(content, domain, also, session)` | Leave a note for another agent/session |
+| `note(title, content, domain, also, tags, review_after, source_ref)` | a fact, decision or finding |
+| `anti_pattern(title, pattern, why_wrong, instead, domain, also, tags, review_after, source_ref)` | a trap, why it is one, and what to do instead |
+| `reasoning(title, hypothesis, reasoning, result, revised_belief, next_time, domain, also, tags, review_after, source_ref)` | an analysis and what it settled |
+| `checkpoint(title, intent, established, pursuing, open_questions, domain, also, tags)` | where the work stands, before a pause |
 
-| Reading | |
+Every writer also takes `session`, which is stamped automatically when omitted.
+See [Memory types](Memory-types).
+
+## Tasks
+
+| tool | |
 |---|---|
-| `pulse(domain)` | Warm-up: latest checkpoint, open handoffs/anti-patterns, recent notes, flow titles, `scope` census (incl. what is overdue for a recheck) |
-| `search(query, domain, type, limit)` | Hybrid BM25 + vector search, source-annotated |
-| `recall(query, domain, limit)` | Relevance-ranked recall of `note()`'d knowledge |
-| `list_by_domain(domain, type, limit, subtree)` | Recency-ordered, scoped to a path and its subdomains |
-| `list_recent(type, domain, limit, subtree)` | Recency-ordered, global |
-| `timeline(uid, query, before, after, domain, type)` | The records written either side of one memory, in `created_at` order; anchored by `uid`, or by a `query` whose top hit becomes the anchor |
-| `list_domains()` | The domain tree: own/subtree/cross-listed counts and latest activity |
-| `get_memory(uid)` | Full record: edit history, relations, referencing diagrams |
-| `get_relations(uid)` | Relations for a memory |
+| `task(title, goal, items, domain, also, tags)` | open a task: a goal and one item per line |
+| `task_item(uid, item, state, comment, related)` | move one item (`todo` `doing` `done` `dropped`), comment on it, link memories |
+| `task_add(uid, items)` | append items; reopens a closed task |
+| `task_comment(uid, body, item)` | comment on the task, or on one item |
 
-| Diagrams | |
+See [Tasks](Tasks).
+
+## Read
+
+| tool | |
 |---|---|
-| `diagram(title, nodes, edges, summary, domain, also, session, tags, kind)` | Document a routine as a graph |
-| `diagram_node(uid, key, label, shape, note, delete)` | Add, patch or remove one step |
-| `diagram_edge(uid, from_key, to_key, label, delete)` | Wire two steps, relabel or remove the wire |
-| `diagram_link(uid, node_key, target_uid, relation_type, delete)` | Attach a memory to one step |
-| `diagram_jump(uid, node_key, peer_uid, peer_node, label, delete)` | Continue a step into another flow |
-| `diagram_relayout(uid)` | Recompute the stored node positions |
-| `get_diagram(uid, format)` | Read a diagram back (formats above) |
+| `pulse(domain)` | **session warm-up**: latest checkpoint in full, pending counts, pins, what to read next, and a census of the scope |
+| `pending(domain, type, limit, offset, pinned)` | what is open: counts per category, or one category's headers |
+| `search(query, domain, type, limit)` | keyword search over title, content, tags and domain |
+| `recall(query, domain, limit)` | the same, over notes only |
+| `get_memory(uid)` | one record in full: edit history, relations, diagrams that reference it |
+| `list_by_domain(domain, type, limit, subtree, status)` | newest first, scoped to a path |
+| `list_recent(type, domain, limit, subtree)` | newest first, whole project |
+| `timeline(uid, query, before, after, domain, type)` | what was written either side of one memory |
+| `get_relations(uid)` | its edges, in and out |
+| `list_domains()` | the domain tree with counts |
+| `list_projects()` | the projects, and which one is active |
+| `get_diagram(uid, format)` | a diagram as SVG, mermaid, text or JSON |
+| `help(command)` | documentation, from the code |
 
-| Editing and domains | |
+## Edit and organize
+
+| tool | |
 |---|---|
-| `edit_memory(uid, new_content, note, mode, source_ref)` | Correct a memory, or `mode='append'` add to it; the prior version is kept. `source_ref` repoints it at its source, on its own or with the edit |
-| `link_memories(from_uid, to_uid, relation_type, note)` | Create a typed relation |
-| `set_confidence(uid, confidence)` | `unverified` \| `confirmed` \| `contradicted` |
-| `also_domain(uid, domain)` | Cross-list a memory into one more path |
-| `unfile_domain(uid, domain)` | Drop one cross-listing; where it is filed is untouched |
-| `get_domain_case()` / `set_domain_case(mode)` | Read/set the domain-casing policy |
+| `edit_memory(uid, new_content, note, mode, source_ref, title, tags)` | correct (`mode="replace"`) or extend (`mode="append"`); the old version is kept |
+| `set_confidence(uid, confidence)` | `unverified`, `confirmed` or `contradicted` |
+| `link_memories(from_uid, to_uid, relation_type, note)` | `supersedes`, `relates_to`, `contradicts` or `links_to` |
+| `also_domain(uid, domain)` | cross-list into one more path |
+| `unfile_domain(uid, domain)` | drop one cross-listing |
+| `forget(uid, reason, superseded_by)` | archive (reversible) |
 
-| Curation and deletion | |
+## Diagrams *(group `diagrams`)*
+
+| tool | |
 |---|---|
-| `dedup_scan(domain, type, threshold, limit)` | Likely-duplicate pairs, for review |
-| `optimize_scan(domain, type, since, include_archived, limit, offset, full)` | Dump the corpus compactly to plan a curation pass |
-| `optimize_stage(suggestions, note)` | Stage a batch of suggestions for human review |
-| `optimize_runs()` / `optimize_status(run_id)` | What was staged, and what the human applied or rejected |
-| `forget(uid, reason, superseded_by)` | Soft delete (archive, reversible) |
-| `purge_memory(uid, confirm_phrase)` | Hard delete, requires `"DELETE <uid>"` |
-| `help(command)` | Tool docs read live from the code's docstrings |
+| `diagram(title, nodes, edges, summary, domain, also, tags, kind, review_after, source_ref)` | document a routine as a graph |
+| `diagram_node(uid, key, label, shape, note, delete)` | add, patch or remove a step |
+| `diagram_edge(uid, from_key, to_key, label, delete)` | add, relabel or remove a wire |
+| `diagram_link(uid, node_key, target_uid, relation_type, delete)` | attach a memory to a step |
+| `diagram_jump(uid, node_key, peer_uid, peer_node, label, delete)` | continue a step into another flow |
+| `diagram_relayout(uid)` | recompute positions |
 
-Writer tool names match the `type` they store (`note()` → `type='note'`,
-`reasoning()` → `type='reasoning'`, ...), so the verb an agent calls is exactly
-the string it later filters on.
+See [Diagrams](Diagrams).
+
+## Curation *(group `curation`)*
+
+| tool | |
+|---|---|
+| `optimize_scan(domain, type, since, include_archived, limit, offset, full)` | dump the corpus to plan a pass |
+| `optimize_stage(suggestions, note)` | stage suggestions for a person to review |
+| `optimize_runs()` / `optimize_status(run_id)` | what was staged, and what was decided |
+| `dedup_scan(domain, type, threshold, limit)` | likely-duplicate pairs |
+| `get_domain_case()` / `set_domain_case(mode)` | the casing policy |
+| `move_to_project(target, uids, domain, dry_run, create)` | carry memories into another project |
+| `purge_memory(uid, confirm_phrase)` | delete for good; needs `"DELETE <uid>"` |
+
+See [Curation](Curation).
+
+## The `warm_up` prompt
+
+Besides tools, the server offers one MCP prompt, `warm_up(domain)`. A prompt is
+invoked by the person, not the agent; hosts that surface prompts show it as a
+command. It returns the same brief the session-start hook emits.

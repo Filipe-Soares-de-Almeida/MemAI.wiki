@@ -1,238 +1,146 @@
-# Getting it read
+# Hooks and the warden
 
-A store is only read if something asks for it. Three mechanisms do, in order of
-how little they ask of anyone.
+Reference for `memai-hook`: the events it answers, how it installs, the bundled
+skills and the warden subagent. For the story of a session end to end, read
+[How a session uses memory](How-a-session-uses-memory) first.
 
-**Server instructions.** Sent in the MCP handshake and injected into the model's
-context by hosts that support it — a paragraph naming the read tools and the
-write ones. Nothing to configure.
+`memai-hook` opens the SQLite store directly — no MCP server has to be running.
+It reads the host's hook payload on stdin and writes one JSON object on stdout.
+**It never breaks a session:** no store, an unreadable one, a payload it cannot
+parse — all exit 0 with no output. `guard` is the one exception, because
+refusing a call is its job.
 
-**The `warm_up` prompt.** An MCP prompt is invoked by the *person*, not by the
-agent. Hosts that surface prompts show it as a command; it returns the same
-brief the hook below emits.
+## Events
 
-**`memai-hook`.** A console script that reads the SQLite store directly, with no
-MCP server involved. It reads the hook payload on stdin and writes one JSON
-object on stdout, and it never fails loudly: no store, an unreadable one, a
-payload that is not JSON, all exit 0 with no output. `guard` is the one
-exception, and the only event that reads the call rather than the store.
+| event | Claude Code hook | what it does |
+|---|---|---|
+| `session-start` | `SessionStart` | emits the brief, and a note when a newer release exists |
+| `guard` | `PreToolUse` (every tool) | holds a briefed session until `pulse()`/`pending()`; records the domains its memai calls name; refuses a memai write whose required text never arrived |
+| `stop` | `Stop` | checkpoint nudge, the open-tasks ask, the warden ask — each only when owed; refreshes the release cache |
+| `pre-compact` | `PreCompact` | a reminder that what should outlive the context belongs in the store |
+| `statusline` | *(status line)* | one plain line: `memai 128 mem \| acme/x100 \| cp 3h ago` |
 
-| event | what it emits |
+### What the guard refuses
+
+| case | result |
 |---|---|
-| `session-start` | the store's state as context — counts, active domains, latest checkpoint, open handoffs, pitfalls, recent notes, documented flows — ending in the instruction to call `pulse(domain)` for the subject before the session's first tool call |
-| `pre-compact` | a reminder that what should outlive the transcript belongs in the store |
-| `stop` | a nudge to checkpoint, and **only** when nothing was written recently |
-| `guard` | refuses a memai write whose required text never arrived — `PreToolUse`, exit 2, and the reason on stderr |
+| a briefed session calls a tool before warming up | refused, up to 3 times; memai tools and `ToolSearch` always pass |
+| a memai write is missing a required parameter | refused (exit 2) with every parameter it needs, in order |
+| a parameter's text contains another parameter's tag source | refused: the call leaked into the body |
+| an optional parameter worth having is missing (domain, tags, source_ref) | goes through, with a warning shown to the session |
+| anything it does not recognise, or an error of its own | goes through untouched |
 
-The `session-start` context carries the instruction to call `pulse` rather than
-a separate per-prompt hook, and nothing searches on the prompt's words: the
-agent is told to open the subject and picks the domain itself.
+## Installing
 
-**What the guard checks.** A tag opened without the `antml:` prefix is dropped
-by the parser before the call leaves the client, so the server never sees the
-parameter and the text it held is gone. The guard refuses such a call on
-`PreToolUse` — exit 2, the cause on stderr — and says to type the tags again
-rather than paste the block back. A parameter the tool does not require is
-reported as a `systemMessage` and the write goes through. The required set is
-read from the tool signatures and tested against them; everything else —
-another server's tool, one it does not guard, a payload it cannot read, an
-error of its own — goes through untouched.
-
-Register all four with:
-
-```
-memai-hook install            # the user's ~/.claude/settings.json
-memai-hook install --skills   # copy the bundled skills into ~/.claude/skills/
-memai-hook install --agents   # copy the bundled subagents into ~/.claude/agents/
-memai-hook install --check    # hooks, skills and agents; exit 1 unless every
-                              #   hook is registered as this version writes it
-memai-hook install --print    # what it would write, writing nothing
-memai-hook install --settings <path>   # write that block somewhere else
+```sh
+memai-hook install                     # register the four events in ~/.claude/settings.json
+memai-hook install --skills            # copy the bundled skills into ~/.claude/skills/
+memai-hook install --agents            # copy the warden into ~/.claude/agents/
+memai-hook install --check             # report; exit 1 unless every hook is current
+memai-hook install --check --skills    # …and gate on the skills too
+memai-hook install --print             # show what it would write, write nothing
+memai-hook install --settings <path>   # write the block into another file
 ```
 
-Hooks on the same event that memai did not write are left alone, memai's own
-entries are replaced rather than appended, and an existing settings file is
-copied to `<name>.bak-<stamp>` first. The command is registered as an absolute
-path with forward slashes — a `command` hook is handed to a shell, and a POSIX
-shell reads the backslashes of a Windows path as escapes.
+- memai's own entries are **replaced**, never appended; other hooks on the same
+  event are left alone.
+- An existing file is copied to `<name>.bak-<stamp>` first.
+- The command is written as an absolute path with forward slashes, so a POSIX
+  shell does not read Windows backslashes as escapes.
+- `~/.claude/settings.json` is the only scope memai checks. A block written
+  elsewhere with `--settings` is yours to keep current.
 
-### One scope: the user's settings
-
-`~/.claude/settings.json`, with the skills directory beside it, is the scope
-memai installs into and the only one it reads back. One registration covers
-every project.
-
-`--settings <path>` writes the same block into any other file — a repository's
-`.claude/settings.local.json` included. Nothing reads that file back, and
-nothing reports it as out of date; keeping it current is yours.
-
-While the user's settings register no memai hook, the server's MCP instructions
-carry a line asking for `memai-hook install`. Once they do, the instructions stay
-quiet until the installation is out of date, and then they name what drifted and
-the command that fixes it: a host event that is not registered, a registration
-whose command has left the disk, one that fires this version's command through an
-entry it would write differently, or a bundled skill whose installed copy is
-untouched while the bundle has moved on. An install does not keep itself current,
-and nothing writes to `~/.claude` without being asked.
-
-A registration that fires some other `memai-hook` still on disk is left alone —
-edit the command by hand and it stays yours.
-
-`--domain` narrows the session brief, `--budget` caps the characters it emits,
-`--quiet-minutes` how recent a write has to be for `stop` to stay quiet. The
-registration itself, which `install` writes for you:
+<details>
+<summary><b>The block it writes</b></summary>
 
 ```json
 {
   "hooks": {
-    "SessionStart": [
-      { "hooks": [{ "type": "command", "command": "memai-hook session-start" }] }
-    ],
-    "PreCompact": [
-      { "hooks": [{ "type": "command", "command": "memai-hook pre-compact" }] }
-    ],
-    "Stop": [
-      { "hooks": [{ "type": "command", "command": "memai-hook stop" }] }
-    ],
-    "PreToolUse": [
-      {
-        "matcher": "mcp__[Mm]em[Aa][Ii]__(note|reasoning|handoff|checkpoint|anti_pattern)",
-        "hooks": [{ "type": "command", "command": "memai-hook guard" }]
-      }
-    ]
+    "SessionStart": [{ "hooks": [{ "type": "command", "command": "<venv>/memai-hook session-start", "timeout": 15 }] }],
+    "PreCompact":   [{ "hooks": [{ "type": "command", "command": "<venv>/memai-hook pre-compact",   "timeout": 15 }] }],
+    "Stop":         [{ "hooks": [{ "type": "command", "command": "<venv>/memai-hook stop",          "timeout": 15 }] }],
+    "PreToolUse":   [{ "matcher": ".*",
+                       "hooks": [{ "type": "command", "command": "<venv>/memai-hook guard",         "timeout": 10 }] }]
   }
 }
 ```
 
-The hook reads `MEMAI_HOME` from its own environment, so a store outside
-`~/.memai` has to be set where the hook can see it — the host's `env` block
-reaches the MCP server, not a hook process.
+</details>
 
-Writes carry a `session` stamp derived per server process unless one is passed,
-so a conversation's memories group together in the dashboard without an agent
-having to remember an id.
+### When the install falls behind
 
-### The status line
+An install does not update itself. While no memai hook is registered, the MCP
+server's instructions ask the session to offer `memai-hook install`. Once one
+is, they stay quiet until something drifts — an event not registered, a
+registered command missing from disk, an entry this version would write differently, or a
+bundled skill or agent with an update waiting — and then name the command that
+fixes it.
 
-`memai-hook statusline` reads the same store the hook events do and writes one
-plain line — not the JSON object an event emits — for a host that renders a
-status line:
+### Skill and agent states
 
-    memai 128 mem | acme/x100 | cp 3h ago
+Each install leaves a receipt (`.memai-skills.json`, `.memai-agents.json`) with
+a hash per file, and `--check` reads every copy against it:
 
-How much is stored, the busiest domain, and how old the latest checkpoint is,
-in under 80 characters. The domain path is the field that gives way when the
-line would be too long. `--domain` scopes all three. Same tolerance as the
-events: an empty store, an unreadable one, junk on stdin — no line, exit 0.
-
-The domain is ranked on the memories naming that exact path, filed there or
-cross-listed there, and not on its subtree, so a parent holding nothing of its
-own never outranks the child doing the work.
-
-### Bundled skills
-
-The package ships agent skills as Markdown under `memai/skills/`, one directory
-per skill: how to use the store, and the curation pass as an orchestrator plus
-one skill per decision it makes. `memai-hook install --skills` copies them into
-the `skills/` directory beside the settings file it would otherwise register
-hooks in — `~/.claude/skills`, or beside a `--settings` target.
-
-Only the names memai ships are read or written: a skill directory it does not
-ship is left untouched, and a file it would overwrite is copied to
-`<name>.bak-<stamp>` first. A file already holding the bundled bytes is left
-alone, so a second run copies nothing.
-
-`--check` reports each bundled skill as `installed`, `outdated` or `missing`
-alongside the hooks, but only the hooks decide its exit code: a missing hook
-puts the store out of reach. `--check --skills` moves the gate to the skills.
-
-Each run leaves a receipt in that directory — `.memai-skills.json`, holding one
-sha256 per installed file and the memai version that wrote it — and the states
-are read against it:
-
-| state | what it means |
+| state | means |
 |---|---|
-| `installed` | the bundled bytes are there |
-| `outdated` | what is there is the copy the receipt recorded, and the bundle has moved on — **an update waiting to be copied** |
-| `edited` | somebody changed it after it was installed |
-| `missing` | the directory is not there |
+| `installed` | the bundled version is in place |
+| `outdated` | untouched since install, and the bundle has moved on — **an update is waiting** |
+| `edited` | someone changed it after install; left alone |
+| `missing` | not there |
 
-Only `outdated` reaches the MCP instructions; `missing` and `edited` are left
-alone. `--check` prints the version that installed them, and says when an edited
-skill is also behind the bundle. Re-installing takes the update and leaves the
-local copy in `<name>.bak-<stamp>` beside it.
+Only `outdated` is reported to sessions. Reinstalling takes the update and
+keeps the local copy as `<name>.bak-<stamp>`.
 
-Both sides are compared over the same file names, so a backup sitting inside a
-skill directory is not a difference, and `edited` is judged against the names the
-receipt holds, so a bundle that gained or lost a file can still tell an untouched
-copy. Without a receipt, a skill whose bytes differ reads as `outdated`, and the
-next install records the hashes.
+## Flags
 
-### The warden subagent
+| flag | event | default |
+|---|---|---|
+| `--domain <path>` | `session-start`, `statusline` | the whole project |
+| `--budget <chars>` | `session-start` | 2400 |
+| `--quiet-minutes <n>` | `stop` — a write this recent means no nudge | 45 |
+| `--warden-minutes <n>` | `stop` — overrides the dashboard's interval for one run | 20 |
+| `--task-minutes <n>` | `stop` — overrides the task reminder's interval for one run | 30 |
 
-The store is only worth what a session actually reads from it, and a session
-busy with the work does not stop to ask. The warden is a subagent that asks on
-its behalf: it reads the turns since it last ran, searches the store, and
-reports back only what bears on what is happening — a pitfall the work is
-walking into, a decision it is about to contradict, a fact it is about to
-measure again. It reports nothing the rest of the time, which is most of the
-time.
+The hook reads `MEMAI_HOME` from its own environment, which is not the MCP
+server's `env` block. Set it where the host's hooks can see it if your store is
+not at `~/.memai`.
 
-Nothing launches it but the session itself, so the `Stop` hook asks. Once the
-interval has passed it adds one line to the end of a turn naming the subagent,
-the transcript and where to start reading; the session launches it in the
-background and carries on, and the findings arrive as a task notification. The
-ask is recorded when it is made, so the next turns are silent until the interval
-comes round again.
+## Bundled skills
 
-### Turning it off, and setting the interval
+| skill | teaches the agent to… |
+|---|---|
+| `memai-memory` | use the store: which tool to call when, domains, tags, review dates |
+| `memai-maintenance` | run a whole curation pass and stage it for review |
+| `memai-checkpoints` | decide which checkpoints are current and archive the rest |
+| `memai-distill` | pull durable knowledge out of checkpoints, merge duplicates |
+| `memai-confidence` | verify claims against live facts and set confidence |
+| `memai-link` | build the relations graph without creating an edge twice |
 
-The warden is the one part of MemAI that spends tokens whether or not it finds
-anything, so it has a switch. **Maintenance -> Warden** in the dashboard holds
-both controls: on/off, and how long a session goes before it is asked for again
-(20 minutes by default). Off means the `Stop` hook never asks, and the warden
-costs nothing; the interval stays on file while it is off, so turning it back on
-does not lose the choice.
+## The warden
 
-Both live in the store's `meta` table, which makes them **store-wide**: one
-store serves every project on the machine, so turning the warden off anywhere
-turns it off everywhere. That is the scope the question deserves -- it is a
-standing preference about what an agent costs, not a fact about one repository.
+A subagent that consults the store on a session's behalf. It reads the turns
+since its last run, searches the store, and reports **only** what bears on the
+work — a pitfall being walked into, a decision about to be contradicted, a fact
+about to be rediscovered. Most runs report nothing.
 
-`memai-hook stop --warden-minutes <n>` overrides the interval for a single run;
-the store holds the standing answer.
+**How it runs.** Only the session can launch a subagent, so the `stop` hook
+asks: once the interval has passed, it adds a line naming the warden, the
+transcript and where to start reading. The session launches it in the
+background and carries on; findings arrive as a task notification.
 
-Three conditions keep it quiet rather than wrong. A session whose id the host
-did not send is never asked, because nothing could record the ask and it would
-repeat every turn. Neither is one whose host has no warden installed. And
-neither is one that started **before** the definition was installed: a host
-reads its agents once, when it starts, so a file that arrives mid-session is on
-disk without being launchable, and asking for it would spend the turn on a
-launch error. `SessionStart` records when the session began and the `Stop` hook
-compares the two, which is why installing the warden takes effect in the next
-session rather than the one that installed it.
+**When it is not asked:**
 
-Its `tools:` list carries the store's four read tools under `mcp__memai__`
-and again under `mcp__MemAI__`, because a host builds a tool's name out of the
-name the server is registered with and matches an allowlist literally. A
-server registered under some other name leaves the warden launchable and
-storeless, and its silence then means it had nothing to search rather than
-nothing to say.
+- it is switched off in **Maintenance → Reminders**
+- the host sent no session id
+- the warden is not installed
+- the session started before it was installed — a host reads its agents once,
+  at startup, so installing takes effect from the next session
 
-```
-memai-hook install --agents           # ~/.claude/agents/memai-warden.md
-memai-hook install --check --agents   # exit 1 until it is installed
-```
+**Cost and switch.** The warden spends tokens whether or not it finds anything,
+so it has an on/off switch and an interval (20 minutes by default). Both are
+stored per project and apply to every session using it.
 
-`agents/` is the sibling of the `skills/` directory, and everything the skills
-get applies here too: bundled bytes already in place are left alone, anything
-else in the way is backed up to `<name>.bak-<stamp>` first, and each run leaves
-a receipt — `.memai-agents.json`, one sha256 per file — that separates the four
-states the same way. `installed`, `outdated` (**an update waiting**, and the
-only one that reaches the MCP instructions), `edited` (yours, so it stays
-quiet), `missing`. Without a receipt a copy whose bytes differ reads as
-`outdated`, because that is the verdict that offers the update; reading it as
-`edited` would leave it to age in silence.
-
-An edited definition still counts as installed when the hook decides whether to
-ask — the prompt is yours to change.
+> [!NOTE]
+> **The warden needs the server named `memai`.** Its tool list names
+> `mcp__memai__*` (and `mcp__MemAI__*`) literally. Under any other name it
+> launches with no store to search, and its silence means nothing.

@@ -1,50 +1,62 @@
 # Retrieval
 
-`search` is hybrid: FTS5 BM25 over content, tags and domains, plus cosine KNN
-over the vectors (brute force, no ANN index), merged by reciprocal rank fusion.
-Each result says which side matched (`match_source`: `fts` | `vec` | `both`) and
-carries the raw `fts_rank` / `vec_distance`. Multi-term queries are OR'd on the
-keyword side, so several paraphrases in one call all help.
+`search` and `recall` are **keyword search**: SQLite FTS5 ranked by BM25. No
+embedding model, no network call, no GPU. Retrieval only narrows the
+candidates — whether a result answers the question is the agent's call.
 
-Three values shape the fusion: the vector arm carries less than a full vote,
-each arm fetches exactly `limit` rows before the merge, and a neighbour past the
-distance cut is dropped rather than returned as the nearest of a bad lot. All
-three are calibrated against the bundled model and one corpus —
-`tools/bench-retrieval.py` re-measures them, and a change to `MEMAI_EMBED_MODEL`
-needs it. BM25 is weighted per column: `domain` and `also_domains` are indexed
-so a scope name is findable, not so that every row filed under `acme/cache`
-outranks the one memory that discusses the cache.
+## Writing queries
 
-Three annotations ride along. `succeeded_by` names a memory that supersedes this
-one, read from the relations graph. `collapsed` names near-identical results
-folded into this one — on for the MCP tools, off for the dashboard, which has to
-*see* the copies. `confidence: contradicted` sorts behind everything that still
-holds, without disappearing.
+**Spend terms freely.** Each word is matched on its own, and a memory that
+matches more of them ranks higher. Piling synonyms, the identifier and the
+plain-language phrasing into one query costs one call and finds more:
 
-Every list-style read is snippet-truncated at 400 characters and carries
-`est_tokens`, the estimated cost of the record's *full* content — a fixed ratio
-over the character length, not a tokenizer — so a `get_memory(uid)` has a price
-before it is called. `pulse` prices every record it hands over; `get_memory`
-does not, having already returned the whole thing.
-
-Both retrievers only *widen the candidate set*; whether a candidate answers the
-query is the calling agent's judgement. `list_by_domain` / `list_recent` are the
-fallback for a search that comes back thin, and they — with `pulse` — sort by
-`created_at DESC`, never by similarity. `pulse` returns the state of a scope
-rather than its contents: each list stops at a handful, and its `scope` block
-reports the rest (`paths`, `total`, `by_type`, `not_shown`, `subdomains`).
-## Measuring retrieval
-
-`tools/bench-retrieval.py` scores a store against ground truth the store
-already holds: a diagram step's label and the memory linked to explain it, and
-`relates_to` edges. Both are pairs a *person* asserted were related, so no
-labelling session is needed.
-
-```sh
-python tools/bench-retrieval.py --home /path/to/a-copy-of-a-store
+```python
+search("stripe webhook duplicate retry idempotency event id charge.succeeded")
 ```
 
-It reports recall@k per arm and fused, the ceiling any fusion of those two arms
-could reach, and how far off the misses were. Point `MEMAI_EMBED_MODEL` at
-another model and run it again to compare. Run it against a *copy*: opening a
-store applies any pending migration.
+Common words score near zero, so a whole sentence is fine too. Words are
+stemmed (`porter`), so `retry` also finds `retries`.
+
+**Pasting a uid** returns that memory first, then the memories that mention it.
+
+## What makes a memory findable
+
+Each column carries a different weight:
+
+| column | weight | why |
+|---|---|---|
+| `title` | 1.5 | one line chosen to name the memory |
+| `content` | 1.0 | the body |
+| `tags` | 0.8 | the synonyms the body does not use |
+| `domain`, `also` | 0.3 | a scope name is findable, but filing under `acme/cache` should not outrank the memory that discusses the cache |
+
+> [!TIP]
+> **Tags matter more than they look.** A memory with no tags answers only a
+> query that quotes its own wording. A writer is told how many tags it indexed,
+> and the dashboard's Health view lists the untagged ones.
+
+## What a result carries
+
+| field | means |
+|---|---|
+| `match_source` | `fts`, or `uid` for the memory a pasted id names |
+| `fts_rank` | the BM25 score; lower is better |
+| `est_tokens` | what a `get_memory(uid)` of the full record would cost |
+| `succeeded_by` | a newer memory supersedes this one — read that instead |
+| `collapsed` | near-identical results folded into this one |
+| `confidence` | a `contradicted` memory sorts behind everything that still holds |
+
+Listings truncate content at 400 characters and point at `get_memory(uid)` for
+the rest.
+
+## When search comes back thin
+
+| try | because |
+|---|---|
+| more synonyms in the same query | each extra term widens the net at no cost |
+| `list_by_domain(domain)` | newest first, everything under a path |
+| `pending(domain, type=…)` | headers of what is open in a scope |
+| `timeline(uid)` | what was written around a memory you did find |
+
+`pulse`, `pending` and the `list_*` calls sort by creation date, never by
+similarity, so the newest checkpoint is always the one returned.

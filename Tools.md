@@ -1,8 +1,8 @@
 # Tools
 
-Every MCP tool the server offers — 42 in all, in three groups. `help()` lists
-them with a one-line summary, and `help(command="<name>")` returns a tool's
-signature and full documentation, read live from the code.
+Every MCP tool the server offers — 41 in all, in three groups. Each tool's
+schema description is read from its docstring, so it documents the code that
+runs.
 
 ## Tool groups
 
@@ -11,13 +11,10 @@ not. `MEMAI_TOOLS` picks the groups to publish; `core` is always on.
 
 | `MEMAI_TOOLS` | tools | schema cost per request (approx.) |
 |---|---|---|
-| `full` *(default)* | 42 | ~14k tokens |
-| `core,curation` | 36 | ~12k tokens |
-| `core,diagrams` | 33 | ~11k tokens |
-| `core` | 27 | ~9k tokens |
-
-`help()` still documents a tool this process did not load, and names the group
-that turns it on.
+| `full` *(default)* | 41 | ~14k tokens |
+| `core,curation` | 35 | ~12k tokens |
+| `core,diagrams` | 32 | ~11k tokens |
+| `core` | 26 | ~9k tokens |
 
 ---
 
@@ -60,7 +57,6 @@ See [Tasks](Tasks).
 | `list_domains()` | the domain tree with counts |
 | `list_projects()` | the projects, and which one is active |
 | `get_diagram(uid, format)` | a diagram as SVG, mermaid, text or JSON |
-| `help(command)` | documentation, from the code |
 
 ## Edit and organize
 

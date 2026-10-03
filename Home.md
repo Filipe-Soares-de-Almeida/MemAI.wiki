@@ -25,7 +25,7 @@ SQLite file on your machine, and the agent reaches it through MCP tools.
 flowchart LR
     agent([Agent in Claude Code])
     hooks[memai-hook<br/>session start · guard · stop]
-    server[memai-mcp<br/>42 MCP tools]
+    server[memai-mcp<br/>41 MCP tools]
     store[(Project file<br/>SQLite + FTS5)]
     admin[memai-admin<br/>dashboard]
     you([You])

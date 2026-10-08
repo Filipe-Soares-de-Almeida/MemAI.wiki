@@ -18,7 +18,7 @@ sequenceDiagram
     H->>A: SessionStart: the brief (counts, domains, latest checkpoint)
     A->>H: any tool call
     H-->>A: held: read your memory first
-    A->>S: pulse(domain) or pending()
+    A->>S: pulse(domain) or must_read()
     H-->>A: MemAI: session warmed up
     loop while working
         A->>S: search · get_memory · note · task_item …
@@ -38,14 +38,14 @@ server needed — and adds a short brief to the session's context:
 - the latest checkpoint
 - one line counting what is pending: open tasks, pitfalls, notes, flows
 - one line counting what a person [pinned](Curation#pins) as mandatory reading
-- the instruction to call `pulse(domain)` and `pending()` before working
+- the instruction to call `pulse(domain)` and `must_read()` before working
 
 It is capped at about 2,400 characters, and every cap it hits is reported, so a
 short brief never reads as an empty store.
 
 ## 2. The warm-up hold
 
-A briefed session has its tools held until it calls `pulse()` or `pending()`.
+A briefed session has its tools held until it calls `pulse()` or `must_read()`.
 Any other call is refused with a message saying what to do. The memai tools and
 `ToolSearch` (which loads deferred tools) always go through.
 
@@ -55,13 +55,13 @@ missing never loses its tools for good.
 ## 3. Reading
 
 ```python
-pulse("acme/checkout")                  # bearing: latest checkpoint + pending counts
-pending("acme/checkout", type="task")   # the open tasks, as headers
-get_memory(uid)                         # one record, in full
-search("webhook retry duplicate")       # anything specific, by keywords
+pulse("acme/checkout")                    # bearing: latest checkpoint + what is open
+must_read("acme/checkout", type="task")   # the open tasks, as headers
+get_memory(uid)                           # one record: fields, and counts of the rest
+search("webhook retry duplicate")         # anything specific, by keywords
 ```
 
-`pulse` and `pending` return **counts and headers, not bodies**. The session
+`pulse` and `must_read` return **counts and headers, not bodies**. The session
 opens only what the work touches, and every listing carries `est_tokens` so it
 knows what a full read costs before making it.
 

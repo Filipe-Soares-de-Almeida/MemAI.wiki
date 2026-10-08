@@ -76,7 +76,7 @@ two, or keep both. It never blocks the write.
 | retire it (reversible) | `forget(uid, reason, superseded_by)` |
 
 `handoff` is a stored type with no writing tool: rows of it still count in
-`pending()`, and `task()` is how work is passed to the next session.
+`must_read()`, and `task()` is how work is passed to the next session.
 
 ---
 

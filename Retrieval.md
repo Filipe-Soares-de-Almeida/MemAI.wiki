@@ -47,7 +47,8 @@ Each column carries a different weight:
 | `confidence` | a `contradicted` memory sorts behind everything that still holds |
 
 Listings truncate content at 400 characters and point at `get_memory(uid)` for
-the rest.
+the rest. A result that would run past 40,000 characters comes in pages: pass
+its `next_offset` as `offset` for the next one. See [Tools](Tools#pages).
 
 ## When search comes back thin
 
@@ -55,8 +56,8 @@ the rest.
 |---|---|
 | more synonyms in the same query | each extra term widens the net at no cost |
 | `list_by_domain(domain)` | newest first, everything under a path |
-| `pending(domain, type=…)` | headers of what is open in a scope |
+| `must_read(domain, type=…)` | headers of what is open in a scope |
 | `timeline(uid)` | what was written around a memory you did find |
 
-`pulse`, `pending` and the `list_*` calls sort by creation date, never by
+`pulse`, `must_read` and the `list_*` calls sort by creation date, never by
 similarity, so the newest checkpoint is always the one returned.

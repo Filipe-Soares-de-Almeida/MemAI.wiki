@@ -12,13 +12,14 @@ running old code.
 | the server will not start after an install that reported success | the launcher was rewritten while locked; the environment is half-updated | stop everything, reinstall into the same venv, reopen the hosts |
 | the host lists no MCP server although you added one | you edited the other host's file, or did not restart the host | check the table in [Getting started](Getting-started#3-register-the-mcp-server), then restart the host |
 | the server starts but the store is empty or elsewhere | `MEMAI_HOME` was set in a shell, not in the server's `env` block | move it into the config entry; see [Configuration](Configuration) |
-| every dashboard page answers 503 | the front end was never built | `npm ci && npm run build` |
+| every dashboard page answers 503 | the front end was never built or downloaded | `.venv/bin/python tools/install-webui.py` (Windows: `install.bat`) |
+| `npm ci` refuses to run, naming the Node version | Node is older than 22.18 | upgrade Node, or let `install-webui.py` take the prebuilt dashboard |
 
 ## In a session
 
 | symptom | cause | fix |
 |---|---|---|
-| every tool call is refused with "this session has not read its memory yet" | the warm-up hold: the session was briefed and has not called `pulse()` or `pending()` | let the agent call one of them; the hold also gives way after three refusals |
+| every tool call is refused with "this session has not read its memory yet" | the warm-up hold: the session was briefed and has not called `pulse()` or `must_read()` | let the agent call one of them; the hold also gives way after three refusals |
 | the session never sees a brief | the hooks are not registered, or registered by an older version | `memai-hook install --check`, then `memai-hook install` |
 | a write is refused with a message about a missing parameter | a parameter tag was typed wrong and its text never arrived | retype the call; do not paste the old one back |
 | the warden never runs | it is off, not installed, or installed after this session started | **Maintenance → Reminders**; `memai-hook install --agents`; open a new session |

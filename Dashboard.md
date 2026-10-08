@@ -42,7 +42,8 @@ Search and filter by type, domain, status and confidence; select rows to edit
 or archive several at once, or send them to another [project](Projects).
 Opening a row shows the full **record**: content with its edit history and
 line-level diffs, metadata, confidence, [pin](Curation#pins), relations, and
-archive or permanent delete. A [task](Tasks) opens as its checklist.
+archive or permanent delete. A [task](Tasks) opens as its checklist, with its
+notes.
 
 ### Graph
 

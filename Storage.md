@@ -13,6 +13,7 @@ erDiagram
     memories ||--o{ relations : "from / to"
     memories ||--o| tasks : "a task is"
     tasks ||--o{ task_items : "has"
+    tasks ||--o{ task_notes : "briefs"
     memories ||--o| diagrams : "a diagram is"
     diagrams ||--o{ diagram_nodes : "has"
     optimization_runs ||--o{ optimization_suggestions : "stages"
@@ -30,6 +31,7 @@ erDiagram
 | `memory_usage` | how often each memory was read back, and how often a search found it |
 | `diagrams`, `diagram_nodes`, `diagram_edges`, `diagram_node_links`, `diagram_jumps` | documented flows, their positions and what they point at |
 | `tasks`, `task_items`, `task_item_links`, `task_comments` | task checklists |
+| `task_notes`, `task_note_items` | a task's notes and the items each one briefs; not memories, so never searched |
 | `optimization_runs`, `optimization_suggestions` | curation staged for review, with what each applied change replaced |
 | `health_daily` | one health-index reading per day the dashboard was opened |
 | `meta` | settings kept in the project: casing policy, reminders, retention |

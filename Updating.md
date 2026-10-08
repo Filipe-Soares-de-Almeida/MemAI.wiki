@@ -19,7 +19,7 @@ environment the host runs in to turn the request off.
 
 ```mermaid
 flowchart TD
-    pull["git pull"] --> q{"did pyproject.toml change?"}
+    pull["git pull"] --> q{"did pyproject.toml or a lock file change?"}
     q -- no --> src["Source only<br/>no pip install"]
     q -- yes --> env["Environment moved<br/>pip install needed"]
 ```
@@ -49,12 +49,15 @@ The install is editable, so a pull already changes what the next server runs.
 1. `stop-mcp.bat` and `stop-admin.bat`, then close every host (Claude Code
    sessions, the desktop app)
 2. `update.bat` — pulls and runs `install.bat` (elsewhere: `git pull`, then
-   `.venv/bin/pip install -e ".[dev]"` and `npm ci && npm run build`)
+   `.venv/bin/pip install --no-deps -e .` and
+   `.venv/bin/pip install --require-hashes -r requirements-dev.txt`)
 3. `memai-hook install --check`, and reinstall what it reports outdated
 4. reopen the hosts
 
 `install.bat` and `update.bat` refuse to start while a server or dashboard
 still runs from this checkout. They list what is open and offer to close it.
 
-The dashboard rebuilds itself on start when its sources are newer than the
-build, so a pull that only touched the front end needs nothing else.
+The dashboard checks its build on start: when the sources differ from the ones
+the build was stamped with, it rebuilds, so a pull that only touched the front
+end needs nothing else. Without npm, it takes this version's prebuilt dashboard
+from the release instead.

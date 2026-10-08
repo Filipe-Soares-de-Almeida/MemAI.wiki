@@ -48,8 +48,8 @@ dashboard:
 | every domain | every session in the project |
 | this domain | sessions working in its domain, its subdomains, or a path it is cross-listed in |
 
-`pulse()` and `pending()` count pins in scope, the session brief counts the
-global ones, and an agent lists them with `pending(type=…, pinned=True)` and
+`pulse()` and `must_read()` count pins in scope, the session brief counts the
+global ones, and an agent lists them with `must_read(type=…, pinned=True)` and
 opens every one before acting.
 
 ## Duplicates

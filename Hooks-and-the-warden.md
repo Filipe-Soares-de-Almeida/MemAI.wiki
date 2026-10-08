@@ -15,7 +15,7 @@ refusing a call is its job.
 | event | Claude Code hook | what it does |
 |---|---|---|
 | `session-start` | `SessionStart` | emits the brief, and a note when a newer release exists |
-| `guard` | `PreToolUse` (every tool) | holds a briefed session until `pulse()`/`pending()`; records the domains its memai calls name; refuses a memai write whose required text never arrived |
+| `guard` | `PreToolUse` (every tool) | holds a briefed session until `pulse()`/`must_read()`; records the domains its memai calls name; refuses a memai write whose required text never arrived |
 | `stop` | `Stop` | checkpoint nudge, the open-tasks ask, the warden ask — each only when owed; refreshes the release cache |
 | `pre-compact` | `PreCompact` | a reminder that what should outlive the context belongs in the store |
 | `statusline` | *(status line)* | one plain line: `memai 128 mem \| acme/x100 \| cp 3h ago` |

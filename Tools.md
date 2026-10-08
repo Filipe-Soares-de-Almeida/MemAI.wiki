@@ -1,6 +1,6 @@
 # Tools
 
-Every MCP tool the server offers — 41 in all, in three groups. Each tool's
+Every MCP tool the server offers — 43 in all, in three groups. Each tool's
 schema description is read from its docstring, so it documents the code that
 runs.
 
@@ -11,10 +11,19 @@ not. `MEMAI_TOOLS` picks the groups to publish; `core` is always on.
 
 | `MEMAI_TOOLS` | tools | schema cost per request (approx.) |
 |---|---|---|
-| `full` *(default)* | 41 | ~14k tokens |
-| `core,curation` | 35 | ~12k tokens |
-| `core,diagrams` | 32 | ~11k tokens |
-| `core` | 26 | ~9k tokens |
+| `full` *(default)* | 43 | ~14k tokens |
+| `core,curation` | 37 | ~12k tokens |
+| `core,diagrams` | 34 | ~12k tokens |
+| `core` | 28 | ~10k tokens |
+
+## Pages
+
+No result runs past 40,000 characters. A listing, a long record or a big
+diagram comes back one page at a time: when a result carries `next_offset`,
+pass it as `offset` to the same call for the next page, and stop when it is
+absent. `get_memory` returns a record's fields and counts, and its `next` names
+the call that pages each part — relations, edit history, a long body, a task's
+items.
 
 ---
 
@@ -38,6 +47,8 @@ See [Memory types](Memory-types).
 | `task_item(uid, item, state, comment, related)` | move one item (`todo` `doing` `done` `dropped`), comment on it, link memories |
 | `task_add(uid, items)` | append items; reopens a closed task |
 | `task_comment(uid, body, item)` | comment on the task, or on one item |
+| `task_note(uid, title, body, items, note_id, delete)` | a note owned by the task: one item's brief, or a rule its items share |
+| `task_read(uid, part, item, offset)` | one page of a task's `items`, `notes`, `comments` or an item's `links` |
 
 See [Tasks](Tasks).
 
@@ -45,18 +56,18 @@ See [Tasks](Tasks).
 
 | tool | |
 |---|---|
-| `pulse(domain)` | **session warm-up**: latest checkpoint in full, pending counts, pins, what to read next, and a census of the scope |
-| `pending(domain, type, limit, offset, pinned)` | what is open: counts per category, or one category's headers |
-| `search(query, domain, type, limit)` | keyword search over title, content, tags and domain |
-| `recall(query, domain, limit)` | the same, over notes only |
-| `get_memory(uid)` | one record in full: edit history, relations, diagrams that reference it |
-| `list_by_domain(domain, type, limit, subtree, status)` | newest first, scoped to a path |
-| `list_recent(type, domain, limit, subtree)` | newest first, whole project |
+| `pulse(domain, offset)` | **session warm-up**: latest checkpoint in full, what is open, pins, what to read next, and a census of the scope |
+| `must_read(domain, type, limit, offset, pinned)` | what is open: counts per category, or one category's headers |
+| `search(query, domain, type, limit, offset)` | keyword search over title, content, tags and domain |
+| `recall(query, domain, limit, offset)` | the same, over notes only |
+| `get_memory(uid, edits_offset, content_offset)` | one record: its fields, and counts of what links to it |
+| `list_by_domain(domain, type, limit, subtree, status, offset)` | newest first, scoped to a path |
+| `list_recent(type, domain, limit, subtree, offset)` | newest first, whole project |
 | `timeline(uid, query, before, after, domain, type)` | what was written either side of one memory |
-| `get_relations(uid)` | its edges, in and out |
-| `list_domains()` | the domain tree with counts |
+| `get_relations(uid, part, offset)` | its edges, in and out, and the diagrams that reference it |
+| `list_domains(offset)` | the domain tree with counts |
 | `list_projects()` | the projects, and which one is active |
-| `get_diagram(uid, format)` | a diagram as SVG, mermaid, text or JSON |
+| `get_diagram(uid, format, offset)` | a diagram as SVG, mermaid, text or JSON |
 
 ## Edit and organize
 
@@ -88,8 +99,8 @@ See [Diagrams](Diagrams).
 |---|---|
 | `optimize_scan(domain, type, since, include_archived, limit, offset, full)` | dump the corpus to plan a pass |
 | `optimize_stage(suggestions, note)` | stage suggestions for a person to review |
-| `optimize_runs()` / `optimize_status(run_id)` | what was staged, and what was decided |
-| `dedup_scan(domain, type, threshold, limit)` | likely-duplicate pairs |
+| `optimize_runs(offset)` / `optimize_status(run_id, offset)` | what was staged, and what was decided |
+| `dedup_scan(domain, type, threshold, limit, offset)` | likely-duplicate pairs |
 | `get_domain_case()` / `set_domain_case(mode)` | the casing policy |
 | `move_to_project(target, uids, domain, dry_run, create)` | carry memories into another project |
 | `purge_memory(uid, confirm_phrase)` | delete for good; needs `"DELETE <uid>"` |

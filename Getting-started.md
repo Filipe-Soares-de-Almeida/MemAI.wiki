@@ -13,7 +13,7 @@ about ten minutes.
 | | version | check with |
 |---|---|---|
 | Python | 3.12 or newer | `python --version` |
-| Node | 20.19 or newer (builds the dashboard) | `node --version` |
+| Node | 22.18 or newer, optional (builds the dashboard; without it the install takes the release's prebuilt one) | `node --version` |
 | git | any | `git --version` |
 
 ---
@@ -25,16 +25,24 @@ git clone <repository-url> MemAI
 cd MemAI
 ```
 
-**On Windows**, run `install.bat`. It creates `.venv`, installs MemAI into it and
-builds the dashboard.
+**On Windows**, run `install.bat`. It creates `.venv`, installs MemAI and its
+locked dependencies into it, and builds the dashboard, or downloads the
+release's prebuilt one when Node or the npm registry is out of reach.
 
 **Elsewhere:**
 
 ```sh
 python -m venv .venv
-.venv/bin/pip install -e ".[dev]"
-npm ci && npm run build
+.venv/bin/pip install --no-deps -e .
+.venv/bin/pip install --require-hashes -r requirements-dev.txt
+.venv/bin/python tools/install-webui.py
 ```
+
+The lock files pin every dependency with a hash, so the install reproduces the
+set the tests ran against. `install-webui.py` builds the dashboard with Node, or
+fetches the release's prebuilt one and checks it against its `.sha256`.
+A machine with no internet takes the zip by hand: `install.bat --webui-zip
+<path>` (elsewhere `install-webui.py --zip <path>`).
 
 The checkout *is* the install (`pip install -e`): editing or pulling the source
 changes what the next server runs. Do not install MemAI a second time into your
@@ -105,7 +113,7 @@ Start a new Claude Code session in any project. You should see:
 
 1. **`MemAI: brief loaded (…)`** — the session-start hook put the store's state
    in the session's context.
-2. The agent calls `pulse()` or `pending()` before anything else. Until it
+2. The agent calls `pulse()` or `must_read()` before anything else. Until it
    does, its other tools are held.
 3. **`MemAI: session warmed up with pulse(…)`** — it has read its memory and
    works normally from here.

@@ -47,7 +47,7 @@ See [Memory types](Memory-types).
 | tool | |
 |---|---|
 | `task(title, goal, items, domain, also, tags, session)` | open a task: a goal and one short item per line |
-| `task_item(uid, item, state, comment, related, text, expect, delete)` | move one item (`todo` `doing` `done` `dropped`), comment on it, link memories, rename it; or delete it, given its current text |
+| `task_item(uid, item, state, comment, related, text, delete)` | one item, by id: move it (`todo` `doing` `done` `dropped`), comment on it, link memories, rename it; or delete it |
 | `task_add(uid, items)` | append items; reopens a closed task |
 | `task_comment(uid, body, item)` | comment on the task, or on one item |
 | `task_note(uid, title, body, items, note_id, delete, goal, context, steps, pitfalls, done_when, depends_on, extra_info)` | a note owned by the task: one item's brief, or a rule its items share |

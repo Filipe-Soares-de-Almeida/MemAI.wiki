@@ -9,7 +9,7 @@ are settled.
 ## Open one
 
 ```python
-task(
+made = task(
     title="Move billing webhooks to the idempotent handler",
     goal="Every billing webhook is deduplicated by event id.",
     items="Key charge.succeeded by event id\n"
@@ -17,26 +17,33 @@ task(
           "Remove the charge-id lookup",
     domain="acme/checkout/billing",
 )
+uid = made["uid"]
+charge, refunds, lookup = made["items"]     # each item's id
 ```
 
 One item per line. Each item is a short label, verb first, at most 80
 characters: lists, progress and every DEPENDS ON that names it show it whole,
-so its detail goes in the item's brief. An item's key — `i1`, `i2`, `i3` — is
-its position, so deleting an item renumbers the ones after it.
+so its detail goes in the item's brief.
 
-The server refuses a task, an item, a note or a comment that cites an item by
-its key anywhere but a brief's DEPENDS ON: DEPENDS ON follows a renumbering,
-free text does not. Name the item by what it does instead.
+Every item has an **id**, which every tool takes. The number a list shows is
+only its place: it follows the order, and deleting an item moves no other id.
+
+Free text — the goal, a brief's fields, a note on the whole task, a comment —
+cites an item as `[[#id]]`, which reads back as the item's current number and
+label, and as a deleted item once it is gone. A label (the task's title, an
+item's text, a note's title) never carries one, and `i3` in free text is
+refused. In the dashboard, typing `#` or `@` in a task's text opens a menu of
+its items and writes the token for you.
 
 ## Work it
 
 ```python
-task_item(uid, "i1", state="done", comment="Handler keys off the event id.",
+task_item(uid, charge, state="done", comment="Handler keys off the event id.",
           related=note_uid)                 # link the memory that explains it
-task_item(uid, "i2", state="doing")
-task_add(uid, "Document the replay queue")  # more items; reopens a closed task
-task_comment(uid, "Disputes need their own queue?")         # on the task
-task_comment(uid, "Waiting on the provider's docs", item="i2")  # on one item
+task_item(uid, refunds, state="doing")
+replay, = task_add(uid, "Document the replay queue")["items"]  # more items; reopens a closed task
+task_comment(uid, f"Disputes need their own queue, like [[#{refunds}]]?")  # on the task
+task_comment(uid, "Waiting on the provider's docs", item=refunds)        # on one item
 ```
 
 ## Briefs that stay out of search
@@ -48,17 +55,17 @@ items share.
 
 A note on items is a brief, given field by field: `goal`, `context`, `steps`,
 `pitfalls`, `done_when` and `depends_on` are required, `extra_info` is optional.
-`depends_on` is `none`, or the keys of the items this one waits for, each with
-an optional reason.
+`depends_on` is `none`, or the ids of the items this one waits for, each with
+an optional reason; it reads back as `[[#id]] (reason)`.
 
 ```python
-task_note(uid, title="Replay queue", items="i4",
+task_note(uid, title="Replay queue", items=str(replay),
           goal="Replays are idempotent and survive a restart.",
           context="The queue lives in the webhook worker.",
           steps="Persist each event id before acting on it.",
           pitfalls="A restart mid-replay must not double-book.",
           done_when="The restart test passes.",
-          depends_on="i1 (the event-id handler)")
+          depends_on=f"{charge} (the event-id handler)")
 task_note(uid, title="Shared rule", body="Never call the provider twice.")  # whole task
 ```
 
@@ -66,12 +73,13 @@ A long task is read in pages. `get_memory(uid)` returns the goal and counts,
 and `task_read` returns one collection at a time:
 
 ```python
-task_read(uid, "items")                 # each item with its state and counts
-task_read(uid, "notes", item="i4")      # the notes on one item
+task_read(uid, "items")                 # each item with its id, number, state and counts
+task_read(uid, "notes", item=replay)    # the notes on one item
 task_read(uid, "comments")              # the task's own comments
 ```
 
-Follow `next_offset` until it is absent.
+Follow `next_offset` until it is absent. A page of notes or comments that
+mentions items carries `refs`, what each `[[#id]]` on it names.
 
 ## Correct it in place
 
@@ -79,15 +87,13 @@ A task that drifted is fixed where it stands, not filed again:
 
 ```python
 edit_memory(uid, goal="Every billing and refund webhook is deduplicated by event id.")
-task_item(uid, "i3", text="Drop the charge-id lookup")    # rename; key, state and brief stay
-task_item(uid, "i2", delete=True,
-          expect="Cover refunds and disputes")            # i3 and i4 become i2 and i3
+task_item(uid, lookup, text="Drop the charge-id lookup")   # rename; id, state and brief stay
+task_item(uid, refunds, delete=True)                       # no other item moves
 ```
 
-A delete needs the item's current text, because a key names whichever item
-holds that position now; its result maps the keys that moved, and every DEPENDS
-ON follows them. Delete a mistake or a duplicate; mark work decided against
-`dropped`, which keeps it.
+A delete stands alone in its call. A DEPENDS ON that named the deleted item
+keeps its text, marked deleted. Delete a mistake or a duplicate; mark work
+decided against `dropped`, which keeps it.
 
 ## How it moves
 

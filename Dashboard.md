@@ -82,7 +82,6 @@ as before and after, and apply, reject or undo it. See [Curation](Curation).
 | Duplicates | a scan for memories that say the same thing; the verdict is yours |
 | Log | everything that happened to the store: edits, status changes, curation |
 | Reminders | the [warden](Hooks-and-the-warden#the-warden) and the task reminder: on/off and interval |
-| Interface | animations (kept in this browser) |
 
 ### Releases
 

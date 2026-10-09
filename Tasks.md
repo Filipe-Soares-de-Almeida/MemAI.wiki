@@ -32,7 +32,7 @@ Free text â€” the goal, a brief's fields, a note on the whole task, a comment â€
 cites an item as `[[#id]]`, which reads back as the item's current number and
 label, and as a deleted item once it is gone. A label (the task's title, an
 item's text, a note's title) never carries one, and `i3` in free text is
-refused. In the dashboard, typing `#` or `@` in a task's text opens a menu of
+refused. In the dashboard, typing `#` in a task's text opens a menu of
 its items and writes the token for you.
 
 ## Work it

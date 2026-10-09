@@ -19,8 +19,14 @@ task(
 )
 ```
 
-One item per line. Items get stable keys — `i1`, `i2`, `i3` — that are never
-reused.
+One item per line. Each item is a short label, verb first, at most 80
+characters: lists, progress and every DEPENDS ON that names it show it whole,
+so its detail goes in the item's brief. An item's key — `i1`, `i2`, `i3` — is
+its position, so deleting an item renumbers the ones after it.
+
+The server refuses a task, an item, a note or a comment that cites an item by
+its key anywhere but a brief's DEPENDS ON: DEPENDS ON follows a renumbering,
+free text does not. Name the item by what it does instead.
 
 ## Work it
 
@@ -40,9 +46,19 @@ a search, and only `task_read` returns it. It is where an item's brief goes —
 the context, the files, the steps, when it counts as done — or a rule several
 items share.
 
+A note on items is a brief, given field by field: `goal`, `context`, `steps`,
+`pitfalls`, `done_when` and `depends_on` are required, `extra_info` is optional.
+`depends_on` is `none`, or the keys of the items this one waits for, each with
+an optional reason.
+
 ```python
-task_note(uid, title="Replay queue: what done means",
-          body="Replays are idempotent and survive a restart.", items="i4")
+task_note(uid, title="Replay queue", items="i4",
+          goal="Replays are idempotent and survive a restart.",
+          context="The queue lives in the webhook worker.",
+          steps="Persist each event id before acting on it.",
+          pitfalls="A restart mid-replay must not double-book.",
+          done_when="The restart test passes.",
+          depends_on="i1 (the event-id handler)")
 task_note(uid, title="Shared rule", body="Never call the provider twice.")  # whole task
 ```
 
@@ -56,6 +72,22 @@ task_read(uid, "comments")              # the task's own comments
 ```
 
 Follow `next_offset` until it is absent.
+
+## Correct it in place
+
+A task that drifted is fixed where it stands, not filed again:
+
+```python
+edit_memory(uid, goal="Every billing and refund webhook is deduplicated by event id.")
+task_item(uid, "i3", text="Drop the charge-id lookup")    # rename; key, state and brief stay
+task_item(uid, "i2", delete=True,
+          expect="Cover refunds and disputes")            # i3 and i4 become i2 and i3
+```
+
+A delete needs the item's current text, because a key names whichever item
+holds that position now; its result maps the keys that moved, and every DEPENDS
+ON follows them. Delete a mistake or a duplicate; mark work decided against
+`dropped`, which keeps it.
 
 ## How it moves
 
@@ -88,6 +120,6 @@ list_by_domain("acme/checkout", type="task", status="archived")
 - The reminder can be turned off, and its interval changed, under
   **Dashboard → Maintenance → Reminders**.
 
-In the dashboard a task opens as a checklist: change an item's state, add or
-delete items, comment, link memories to a single item, and read or edit its
-notes.
+In the dashboard a task opens as a checklist: change an item's state, add,
+rename or delete items, comment, link memories to a single item, and read or
+edit its notes.

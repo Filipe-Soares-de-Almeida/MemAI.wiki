@@ -1,8 +1,11 @@
 # Tools
 
 Every MCP tool the server offers — 43 in all, in three groups. Each tool's
-schema description is read from its docstring, so it documents the code that
-runs.
+description is read from its docstring, so it documents the code that runs: a
+paragraph that opens with a parameter's name becomes that parameter's
+description in the input schema. Every tool also declares what a call does to
+the store as MCP annotations — read-only, destructive, idempotent — and none of
+them reaches beyond the local store.
 
 ## Tool groups
 
@@ -11,10 +14,10 @@ not. `MEMAI_TOOLS` picks the groups to publish; `core` is always on.
 
 | `MEMAI_TOOLS` | tools | schema cost per request (approx.) |
 |---|---|---|
-| `full` *(default)* | 43 | ~14k tokens |
-| `core,curation` | 37 | ~12k tokens |
-| `core,diagrams` | 34 | ~12k tokens |
-| `core` | 28 | ~10k tokens |
+| `full` *(default)* | 43 | ~16k tokens |
+| `core,curation` | 37 | ~14k tokens |
+| `core,diagrams` | 34 | ~14k tokens |
+| `core` | 28 | ~11k tokens |
 
 ## Pages
 
@@ -43,11 +46,11 @@ See [Memory types](Memory-types).
 
 | tool | |
 |---|---|
-| `task(title, goal, items, domain, also, tags)` | open a task: a goal and one item per line |
-| `task_item(uid, item, state, comment, related)` | move one item (`todo` `doing` `done` `dropped`), comment on it, link memories |
+| `task(title, goal, items, domain, also, tags, session)` | open a task: a goal and one short item per line |
+| `task_item(uid, item, state, comment, related, text, expect, delete)` | move one item (`todo` `doing` `done` `dropped`), comment on it, link memories, rename it; or delete it, given its current text |
 | `task_add(uid, items)` | append items; reopens a closed task |
 | `task_comment(uid, body, item)` | comment on the task, or on one item |
-| `task_note(uid, title, body, items, note_id, delete)` | a note owned by the task: one item's brief, or a rule its items share |
+| `task_note(uid, title, body, items, note_id, delete, goal, context, steps, pitfalls, done_when, depends_on, extra_info)` | a note owned by the task: one item's brief, or a rule its items share |
 | `task_read(uid, part, item, offset)` | one page of a task's `items`, `notes`, `comments` or an item's `links` |
 
 See [Tasks](Tasks).
@@ -73,8 +76,8 @@ See [Tasks](Tasks).
 
 | tool | |
 |---|---|
-| `edit_memory(uid, new_content, note, mode, source_ref, title, tags)` | correct (`mode="replace"`) or extend (`mode="append"`); the old version is kept |
-| `set_confidence(uid, confidence)` | `unverified`, `confirmed` or `contradicted` |
+| `edit_memory(uid, new_content, note, mode, source_ref, title, tags, goal)` | correct (`mode="replace"`) or extend (`mode="append"`), or rewrite a task's `goal`; the old version is kept |
+| `set_confidence(uid, confidence)` | `unverified`, `confirmed` or `contradicted`; a contradicted memory sorts last and drops out of `must_read` and `pulse` |
 | `link_memories(from_uid, to_uid, relation_type, note)` | `supersedes`, `relates_to`, `contradicts` or `links_to` |
 | `also_domain(uid, domain)` | cross-list into one more path |
 | `unfile_domain(uid, domain)` | drop one cross-listing |
